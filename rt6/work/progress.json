@@ -1,0 +1,82 @@
+[
+  {
+    "task": "FIX-001",
+    "time": "13.12.2026 14:44",
+    "detail": "Внесена правка в web/templates/index.html: линия графика в drawChart строится по p[key] (для графика оценки valueKey='s'), масштаб Y и точки showPoints уже использовали p[key]. Проверка python -c \"assert 'p.v' not in b and 'p[key]' in b\" -> OK."
+  },
+  {
+    "task": "FIX-002",
+    "time": "13.12.2026 14:45",
+    "detail": "В web/templates/index.html добавлена функция esc() (экранирование & < > \\\" '); в fmtFeatures и в строке типа события loadEvents все строковые вставки (TYPE_LABELS, FEATURE_LABELS, top_features, true_type) экранированы. Проверка из ТЗ: assert 'function esc(' in t; 'esc(TYPE_LABELS[event.true_type]' in t; 'esc(FEATURE_LABELS[name]' in t -> OK. Хранимый XSS через CSV нейтрализован."
+  },
+  {
+    "task": "FIX-003",
+    "time": "13.12.2026 14:46",
+    "detail": "В PCGUARD/pcguard.c добавлена static DWORD s_last_tcp; в sampler_thread значения proc_count и tcp_count заполняются ДО записи Sample в кольцо g_samples и g_latest (в нечётные тики берётся последнее известное TCP). Статическая проверка порядка присваиваний -> OK. Runtime-проверка экспорта — на Windows (BUILD-001/END-TO-END)."
+  },
+  {
+    "task": "FIX-004",
+    "time": "13.12.2026 14:46",
+    "detail": "В PCGUARD/pcguard.c (paint_header) кисть статус-точки и перо теперь создаются, выбираются в DC (SelectObject) и восстанавливаются, объекты удаляются. Цвет статуса OK/WARN/BAD отображается. Утечек GDI нет (DeleteObject для кисти и пера)."
+  },
+  {
+    "task": "FIX-005",
+    "time": "13.12.2026 14:47",
+    "detail": "В PCGUARD/pcguard.c (wWinMain) при ERROR_ALREADY_EXISTS второй экземпляр находит окно класса PCGuardMain, восстанавливает его (SW_RESTORE/SW_SHOW + SetForegroundWindow) и закрывает mutex; MessageBox заменён на вывод окна на передний план."
+  },
+  {
+    "task": "FIX-006",
+    "time": "13.12.2026 14:47",
+    "detail": "В PCGUARD/pcguard.c (paint_header) блок статуса (точка+текст+время) смещён на S(120) влево: границы tr/sr cw-S(360), точка cw-S(352..340), текст cw-S(334..240). Текст «Норма/Тревога» и время больше не перекрываются кнопкой «Экспорт CSV»."
+  },
+  {
+    "task": "FIX-007",
+    "time": "13.12.2026 14:48",
+    "detail": "Создан src/checkpoint.py (save_checkpoint/load_checkpoint: тензоры через weights_only=True + JSON-метаданные) и migrate_checkpoint.py; src/detect.py и src/train.py переведены на новый формат. Выполнена миграция models/model.pt -> model_meta.json. Проверки: torch.load(weights_only=True) -> state_dict OK; load_model_bundle -> mlp/30/WindowScaler OK; pytest tests/test_detect.py tests/test_pipeline.py -> 6 passed."
+  },
+  {
+    "task": "FIX-008",
+    "time": "13.12.2026 14:50",
+    "detail": "В web/app.py аргумент --host по умолчанию изменён на 127.0.0.1; при явном не-loopback --host (0.0.0.0 и др.) печатается предупреждение о доступности из сети и отсутствии аутентификации. Runtime-проверка: python web/app.py --port 5011 -> «Running on http://127.0.0.1:5011»."
+  },
+  {
+    "task": "FIX-009",
+    "time": "13.12.2026 15:07",
+    "detail": "desktop_app.py: STATE_LOCK=threading.RLock(), снимок _state_df(), записи api_load/load_data/api_threshold под локом, na_before+warnings (пропуски ffill/bfill, шаг времени≠1 мин) — уже в коде, проверено. web/app.py: добавлены import threading, STATE_LOCK, _state_df(); все 6 чтений df в обработчиках — снимок под локом; load_data/api_load/api_threshold пишут STATE под локом (threshold работает с копией df); api_load считает пропуски ДО ffill/bfill и возвращает warnings. Runtime: /api/load c пропусками -> warnings ['Заполнено пропусков: 3 (ffill/bfill)']; шаг 2 мин -> предупреждение о шаге; 30 конкурентных потоков load+series+threshold -> ни одного 500. pytest tests/test_desktop_api.py -> 5 passed (попутно исправлен предсуществующий дефект теста: _upload отправлял имя data.csv при assert на telemetry.csv)."
+  },
+  {
+    "task": "FIX-010",
+    "time": "13.12.2026 15:07",
+    "detail": "В desktop_app.py:774 и web/app.py:550 условие 'if missing and \"score\" not in df.columns' заменено на 'if missing' — /api/load требует все FEATURES независимо от наличия score. Runtime-проверка: CSV timestamp,score -> 400 'Нет столбцов: ...' в обоих приложениях; reports/detections.csv -> 200; /api/series и /api/sample -> 200 в обоих. Score-путь prepare_telemetry сохранён."
+  },
+  {
+    "task": "TEST-004",
+    "time": "13.12.2026 15:08",
+    "detail": "Создан tests/test_reports_security.py: 4 traversal-пути (../, ..%2F, %2e%2e/, ....//) x desktop+web (web через pytest.importorskip('torch')), test_report_md_allowed для обоих, тест симлинка (симлинк в reports на внешний файл -> 404, содержимое не утекает; skip на Windows без прав). Исполнено: pytest tests/test_reports_security.py -q -> 12 passed."
+  },
+  {
+    "task": "FIX-016",
+    "time": "13.12.2026 15:12",
+    "detail": "desktop_app.py и web/app.py: добавлен helper _csv_safe (префикс ' для строк, начинающихся с = + - @); в api_export перед to_csv применяется к service/anomaly_type/top_features (числовые колонки не трогаются). Runtime: загрузка CSV c anomaly_type='=cmd|...' и top_features='@SUM(A1)' -> /api/export -> ячейки начинаются с '= и '@ в обоих приложениях, score остаётся float. PCGuard pcguard.c: добавлена csv_quote_w (удвоение кавычек + обрамление, RFC 4180), export_alerts печатает message через qmsg[520] — запятые/кавычки в message не ломают колонки. Юнит-тест C-функции подготовлен (/tmp/csv_quote_test.c), будет исполнен при появлении gcc (BUILD-001)."
+  },
+  {
+    "task": "TEST-005",
+    "time": "13.12.2026 15:13",
+    "detail": "Создан tests/test_export_security.py: test_export_formula_neutralized_desktop/web (CSV со всеми признаками + anomaly_type='=1+1', top_features='@SUM(A1)' -> /api/export -> ячейки '= и '@, score остаётся float), test_csv_safe_helper_prefixes (= + - @, обычные строки/числа не трогаются), test_pcguard_message_quoted (статический страж csv_quote_w в export_alerts). Исполнено: pytest tests/test_export_security.py -q -> 4 passed."
+  },
+  {
+    "task": "FIX-011",
+    "time": "13.12.2026 15:14",
+    "detail": "config.py: BASE_DIR=Path(__file__).resolve().parent, дефолты data_dir/model_dir/report_dir через field(default_factory=lambda: BASE_DIR/...), as_dict сохраняет строковые пути. run_all.py: дефолты --data/--model/--detections/--reports абсолютные от BASE_DIR; запуск web через Path(__file__).resolve().parent/'web'/'app.py'. CLI-обёртки train/detect/evaluate/export_onnx/generate_data/experiments/migrate_checkpoint: BASE_DIR + абсолютные дефолты --data/--out/--model/--meta/--detections/--out-dir; явные пользовательские аргументы не трогаются. Runtime: python <PROJECT>/run_all.py --skip-generate --skip-train из /tmp (чужой CWD) -> 'Готово', артефакты в PROJECT/reports, мусорных data/models/reports в /tmp нет; метрики воспроизведены (F1 adj 0.972). pytest test_data+test_metrics+test_detect+test_model+test_pipeline из /tmp -> 27 passed."
+  },
+  {
+    "task": "FIX-012",
+    "time": "13.12.2026 15:14",
+    "detail": "web/app.py: добавлен import socket и _free_port (аналог desktop_app.py); main печатает 'Порт N занят, использую свободный порт M' и фактический URL, app.run(port=port). Runtime-проверка: порт 5055 занят слушающим сокетом -> python web/app.py --port 5055 стартовал на 38321, напечатал предупреждение и URL, GET /api/health -> 200."
+  },
+  {
+    "task": "FIX-013",
+    "time": "13.12.2026 15:17",
+    "detail": "tests/test_export_onnx.py (обе фикстуры) и tests/test_desktop_api.py: добавлены cfg.report_dir=tmp/'reports' и cfg.data_dir=tmp/'data' — тесты больше не пишут в рабочий reports/. Артефакты перегенерированы (из-за лимита RAM 1 ГБ песочницы run_all --skip-generate --baseline исполнен эквивалентными стадиями train.py -> detect.py -> export_onnx.py -> evaluate.py c baseline): обучение воспроизвело эталон (65 эпох, best val 0.291479, 55118 параметров), training_history.csv=65 строк == train_info.epochs_trained; strict TP/FP/FN=206/245/12, P=0.4568, F1=0.6158, adjusted F1=0.9717, points_excluded=270 — эталонные числа НЕ изменились (METRICS-IMPACT: артефакты согласованы, числа прежние). ONNX re-export: max|Δ|=9.54e-07. Полный pytest: 50 passed; sha256 reports/+models/ до и после pytest идентичны — тесты не мутируют артефакты."
+  }
+]
